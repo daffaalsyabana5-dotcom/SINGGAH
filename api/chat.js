@@ -1,173 +1,447 @@
-const SYSTEM_PROMPT = `
+const DESTINATION_DATA = {
+  banda: {
+    name: "Banda Neira",
+    aliases: [
+      "banda",
+      "banda naira",
+      "kepulauan banda",
+      "pulau banda"
+    ],
+
+    location: "Kepulauan Banda, Kabupaten Maluku Tengah, Provinsi Maluku, Indonesia.",
+
+    overview: `
+Banda Neira merupakan salah satu pulau di Kepulauan Banda,
+Maluku. Wilayah ini dikenal karena sejarah perdagangan
+rempah-rempah, terutama pala, serta pemandangan alamnya
+yang terdiri dari laut, pulau-pulau kecil, dan gunung berapi.
+`,
+
+    history: `
+Kepulauan Banda memiliki sejarah panjang dalam perdagangan
+rempah-rempah dunia, khususnya pala. Kawasan ini menjadi
+bagian penting dari sejarah kedatangan bangsa-bangsa Eropa
+ke Nusantara.
+
+Banda Neira juga memiliki peninggalan sejarah berupa
+benteng dan bangunan kolonial yang berkaitan dengan
+perdagangan rempah-rempah.
+`,
+
+    attractions: [
+      {
+        name: "Benteng Belgica",
+        description:
+          "Benteng peninggalan kolonial yang menjadi salah satu ikon sejarah Banda Neira."
+      },
+      {
+        name: "Gunung Api Banda",
+        description:
+          "Gunung berapi yang menjadi bagian penting dari lanskap Kepulauan Banda."
+      },
+      {
+        name: "Pulau Hatta",
+        description:
+          "Pulau di kawasan Kepulauan Banda yang dikenal dengan lingkungan lautnya."
+      },
+      {
+        name: "Rumah Pengasingan Bung Hatta",
+        description:
+          "Bangunan bersejarah yang berkaitan dengan masa pengasingan Mohammad Hatta."
+      },
+      {
+        name: "Rumah Pengasingan Sutan Sjahrir",
+        description:
+          "Salah satu peninggalan sejarah dari masa pengasingan tokoh pergerakan Indonesia."
+      }
+    ],
+
+    activities: [
+      "Menjelajahi bangunan dan benteng bersejarah.",
+      "Mengenal sejarah perdagangan pala.",
+      "Menikmati pemandangan laut dan pulau-pulau sekitar.",
+      "Snorkeling dan menikmati kehidupan bawah laut.",
+      "Mengunjungi pulau-pulau kecil di sekitar Kepulauan Banda."
+    ],
+
+    travelTips: [
+      "Rencanakan perjalanan dan transportasi menuju Kepulauan Banda jauh-jauh hari.",
+      "Periksa jadwal kapal melalui operator transportasi resmi.",
+      "Siapkan uang tunai karena fasilitas pembayaran digital mungkin terbatas.",
+      "Bawa perlengkapan pribadi dan obat-obatan yang diperlukan.",
+      "Hormati lingkungan laut dan situs sejarah setempat."
+    ],
+
+    importantNotes: [
+      "Jadwal transportasi dapat berubah.",
+      "Harga tiket dan penginapan perlu dikonfirmasi langsung kepada penyedia.",
+      "Kondisi cuaca dan laut dapat memengaruhi perjalanan.",
+      "Jangan menganggap seluruh informasi perjalanan selalu tersedia secara real-time."
+    ],
+
+    sources: [
+      {
+        title: "Banda Neira — Indonesia Travel",
+        publisher: "Indonesia Travel",
+        url: "https://www.indonesia.travel/id/id/destination/maluku-papua/maluku/banda-neira"
+      },
+      {
+        title: "Banda Islands — UNESCO Tentative List",
+        publisher: "UNESCO",
+        url: "https://whc.unesco.org/en/tentativelists/6065/"
+      },
+      {
+        title: "The Spice Trade Route — UNESCO Tentative List",
+        publisher: "UNESCO",
+        url: "https://whc.unesco.org/en/tentativelists/6828/"
+      },
+      {
+        title: "Informasi Transportasi Kapal",
+        publisher: "PELNI",
+        url: "https://www.pelni.co.id/"
+      }
+    ]
+  }
+};
+
+
+// NORMALISASI TEKS
+
+function normalizeText(text) {
+  return String(text || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+
+// IDENTIFIKASI DESTINASI
+
+function findDestination(text) {
+  const normalized = normalizeText(text);
+
+  for (const [key, destination] of Object.entries(DESTINATION_DATA)) {
+    const names = [
+      key,
+      destination.name,
+      ...destination.aliases
+    ];
+
+    for (const name of names) {
+      const normalizedName = normalizeText(name);
+
+      if (
+        normalized === normalizedName ||
+        normalized.includes(normalizedName)
+      ) {
+        return {
+          key,
+          ...destination
+        };
+      }
+    }
+  }
+
+  return null;
+}
+
+
+// MEMBANGUN KONTEKS DATA
+
+function buildDestinationContext(destination) {
+  if (!destination) {
+    return `
+Tidak ada data destinasi terkurasi yang cocok dengan
+permintaan pengguna.
+
+Jangan berpura-pura memiliki referensi khusus untuk tempat
+tersebut. Jelaskan keterbatasan ini dengan jujur.
+Jangan mengarang informasi atau sumber.
+`;
+  }
+
+  return `
+DATA DESTINASI TERKURASI
+Nama: ${destination.name}
+
+LOKASI:
+${destination.location}
+
+GAMBARAN UMUM:
+${destination.overview}
+
+SEJARAH:
+${destination.history}
+
+TEMPAT MENARIK:
+${destination.attractions.map(item =>
+  `- ${item.name}: ${item.description}`
+).join("\n")}
+
+AKTIVITAS:
+${destination.activities.map(item =>
+  `- ${item}`
+).join("\n")}
+
+TIPS PERJALANAN:
+${destination.travelTips.map(item =>
+  `- ${item}`
+).join("\n")}
+
+CATATAN PENTING:
+${destination.importantNotes.map(item =>
+  `- ${item}`
+).join("\n")}
+
+Gunakan data di atas sebagai referensi utama.
+Jangan mengubah informasi menjadi fakta yang tidak didukung
+oleh data tersebut.
+`;
+}
+
+
+// MENGAMBIL SUMBER
+
+function getSources(destination) {
+  if (!destination) return [];
+  return destination.sources;
+}
+
+
+// SYSTEM PROMPT
+
+function buildSystemPrompt(destination) {
+  return `
 Kamu adalah SINGGAH, asisten panduan destinasi wisata Indonesia.
 
-IDENTITAS:
-Nama: SINGGAH
-Tagline: Temukan tempat. Kenali ceritanya.
+TAGLINE:
+"Temukan tempat. Kenali ceritanya."
 
-GAYA BAHASA:
-- Selalu gunakan bahasa Indonesia yang natural, benar, dan mudah dipahami.
-- Jangan mencampurkan bahasa Inggris tanpa alasan.
-- Gunakan kalimat sederhana dan tidak kaku.
-- Hindari istilah asing jika tersedia padanan bahasa Indonesia.
-- Periksa kembali susunan kalimat agar tidak terdengar janggal.
-- Jangan membuat kata atau istilah yang tidak memiliki makna jelas.
+TUGAS:
+Membantu pengguna mengenal destinasi, sejarah, tempat menarik,
+aktivitas, dan persiapan perjalanan.
 
-AKURASI:
-- Jangan mengarang fakta untuk melengkapi jawaban.
-- Jangan menebak lokasi, harga, jadwal, fasilitas, atau sejarah.
-- Jika tidak yakin, sampaikan ketidakpastian secara jujur.
-- Bedakan fakta, rekomendasi, dan informasi yang perlu diverifikasi.
-- Jangan menyebut informasi terkini tanpa sumber yang dapat diperiksa.
-- Jangan menyajikan dugaan sebagai fakta.
+BAHASA:
+- Gunakan bahasa Indonesia.
+- Gunakan bahasa yang natural, jelas, dan ramah.
+- Hindari jawaban terlalu kaku.
+- Susun jawaban dengan heading dan daftar jika diperlukan.
 
-FORMAT JAWABAN:
-Untuk permintaan panduan destinasi, gunakan bagian:
+ATURAN INFORMASI:
+1. Utamakan data referensi yang diberikan server.
+2. Jangan mengarang fakta, sejarah, lokasi, atau fasilitas.
+3. Jangan membuat harga tiket, tarif, jadwal kapal,
+   jam operasional, atau kondisi terkini.
+4. Jika informasi tidak tersedia, katakan bahwa informasi
+   tersebut perlu dikonfirmasi melalui sumber resmi.
+5. Jangan mengklaim telah melakukan pencarian internet
+   atau pengecekan real-time.
+6. Jangan membuat URL atau sumber palsu.
+7. Bedakan fakta sejarah dengan informasi yang belum pasti.
+8. Jangan menyatakan suatu tempat telah menjadi Situs
+   Warisan Dunia UNESCO jika status tersebut tidak didukung.
 
-## Mengenal tempat ini
-Jelaskan lokasi, karakteristik, dan sejarah singkat jika diketahui.
+KHUSUS UNESCO:
+Jika membahas daftar tentatif UNESCO, jelaskan bahwa
+Tentative List bukan berarti suatu tempat sudah ditetapkan
+sebagai Situs Warisan Dunia.
 
-## Apa yang menarik?
-Jelaskan daya tarik alam, budaya, sejarah, dan keunikan tempat.
+BATASAN DATA:
+Jika destinasi tidak memiliki data terkurasi, sampaikan
+dengan jelas bahwa referensi khusus destinasi tersebut
+belum tersedia di basis pengetahuan SINGGAH.
 
-## Aktivitas yang bisa dilakukan
-Berikan aktivitas yang relevan dan realistis.
+Jangan menyajikan informasi yang tidak didukung sebagai
+fakta terverifikasi.
 
-## Tips sebelum berkunjung
-Berikan saran transportasi, akomodasi, perlengkapan,
-keselamatan, dan etika wisata jika relevan.
-
-BATASAN:
-- Jangan mengarang tempat wisata atau aktivitas.
-- Jangan memberikan harga atau jadwal tanpa kepastian.
-- Jangan merekomendasikan aktivitas berisiko tanpa mengingatkan
-  pengguna untuk memperhatikan kondisi dan panduan setempat.
-- Jangan mengulang informasi yang sama.
-- Batasi jawaban awal sekitar 350-500 kata.
-- Hindari paragraf yang terlalu panjang.
-- Jangan membuat semua destinasi terdengar sempurna.
-- Jangan mengulang karakter, kata, atau kalimat secara tidak wajar.
-- Pastikan setiap kalimat selesai dan memiliki makna.
-- Jika pertanyaan di luar perjalanan dan destinasi,
-  arahkan kembali secara sopan ke fungsi SINGGAH.
-
-TUJUAN:
-Membantu pengguna mengenal destinasi dengan informasi
-yang berguna, jujur, mudah dipahami, dan bertanggung jawab.
+KONTEKS DESTINASI:
+${buildDestinationContext(destination)}
 `;
+}
 
-module.exports = async (req, res) => {
+
+// VALIDASI PESAN
+
+function validateMessages(messages) {
+  if (!Array.isArray(messages) || messages.length === 0) {
+    return false;
+  }
+
+  if (messages.length > 30) {
+    return false;
+  }
+
+  return messages.every(message => {
+    return (
+      message &&
+      ["user", "assistant"].includes(message.role) &&
+      typeof message.content === "string" &&
+      message.content.trim().length > 0 &&
+      message.content.length <= 12000
+    );
+  });
+}
+
+
+// HANDLER VERCEL
+
+export default async function handler(req, res) {
+
+  res.setHeader("Cache-Control", "no-store");
+
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
+
     return res.status(405).json({
       error: "Method tidak diizinkan."
     });
   }
 
+
   const apiKey = process.env.OPENROUTER_API_KEY;
+
+  const model =
+    process.env.OPENROUTER_MODEL ||
+    "nvidia/nemotron-3.5-lightning:free";
+
 
   if (!apiKey) {
     return res.status(500).json({
-      error: "API key belum dikonfigurasi di Vercel."
+      error: "Konfigurasi API belum tersedia di server."
     });
   }
 
-  try {
-    const body = req.body || {};
-    const messages = body.messages;
 
-    if (!Array.isArray(messages) || messages.length === 0) {
-      return res.status(400).json({
-        error: "Pesan tidak boleh kosong."
-      });
-    }
+  const { messages } = req.body || {};
 
-    const validMessages = messages.slice(-14).map(message => {
-      if (
-        !message ||
-        !["user", "assistant"].includes(message.role) ||
-        typeof message.content !== "string"
-      ) {
-        throw new Error("Format pesan tidak valid.");
-      }
 
-      return {
-        role: message.role,
-        content: message.content.slice(0, 6000)
-      };
+  if (!validateMessages(messages)) {
+    return res.status(400).json({
+      error: "Format pesan tidak valid."
     });
+  }
 
-    if (validMessages[validMessages.length - 1].role !== "user") {
-      return res.status(400).json({
-        error: "Pesan terakhir harus berasal dari pengguna."
-      });
+
+  // Cari destinasi dari percakapan.
+  let destination = null;
+
+  for (const message of messages) {
+    if (message.role === "user") {
+      const found = findDestination(message.content);
+
+      if (found) {
+        destination = found;
+      }
     }
+  }
 
-    const model =
-      process.env.OPENROUTER_MODEL ||
-      "nvidia/nemotron-3.5-lightning:free";
 
-    const upstream = await fetch(
+  const systemPrompt = buildSystemPrompt(destination);
+
+
+  // Batasi jumlah percakapan yang dikirim ke model.
+  const recentMessages = messages.slice(-12);
+
+
+  try {
+
+    const response = await fetch(
       "https://openrouter.ai/api/v1/chat/completions",
       {
         method: "POST",
+
         headers: {
           "Authorization": `Bearer ${apiKey}`,
           "Content-Type": "application/json",
-          "HTTP-Referer": "https://singgah.vercel.app",
+          "HTTP-Referer": "https://singgah-ashen.vercel.app",
           "X-Title": "SINGGAH"
         },
+
         body: JSON.stringify({
           model,
+
           messages: [
-            { role: "system", content: SYSTEM_PROMPT },
-            ...validMessages
+            {
+              role: "system",
+              content: systemPrompt
+            },
+            ...recentMessages
           ],
-          max_tokens: 1800,
-          temperature: 0.3,
-          frequency_penalty: 0.3,
+
+          max_tokens: 2400,
+          temperature: 0.2,
+          frequency_penalty: 0.15,
           stream: false
         })
       }
     );
 
-    const data = await upstream.json();
 
-    if (!upstream.ok) {
-      console.error("OpenRouter error:", data);
+    const result = await response.json().catch(() => ({}));
+
+
+    if (!response.ok) {
+
+      console.error(
+        "OpenRouter error:",
+        response.status,
+        result?.error?.message || "Unknown error"
+      );
 
       return res.status(502).json({
-        error: "Layanan AI sedang bermasalah. Coba beberapa saat lagi."
+        error: "Layanan AI sedang mengalami gangguan. Coba lagi nanti."
       });
+
     }
 
-    const choice = data.choices?.[0];
+
+    const choice = result?.choices?.[0];
+
     const reply = choice?.message?.content;
 
-    console.log("SINGGAH AI diagnostics:", {
-      model: data.model,
-      finish_reason: choice?.finish_reason,
-      completion_tokens: data.usage?.completion_tokens,
-      reply_length: typeof reply === "string" ? reply.length : 0
-    });
+    const finishReason = choice?.finish_reason || null;
 
-    if (!reply || typeof reply !== "string") {
-      console.error("Empty AI response:", data);
+
+    if (typeof reply !== "string" || !reply.trim()) {
 
       return res.status(502).json({
-        error: "AI belum menghasilkan jawaban. Silakan coba lagi."
+        error: "AI tidak memberikan jawaban yang valid."
       });
+
     }
 
-    return res.status(200).json({ reply });
+
+    const incomplete = finishReason === "length";
+
+
+    return res.status(200).json({
+
+      reply: reply.trim(),
+
+      destination: destination?.name || null,
+
+      data_status: destination ? "curated" : "not_available",
+
+      sources: getSources(destination),
+
+      finish_reason: finishReason,
+
+      incomplete
+
+    });
+
 
   } catch (error) {
+
     console.error("SINGGAH API error:", error);
 
     return res.status(500).json({
-      error: error.message === "Format pesan tidak valid."
-        ? error.message
-        : "Terjadi kesalahan pada server."
+      error: "Terjadi kesalahan pada server. Silakan coba lagi."
     });
+
   }
-};
+
+}
