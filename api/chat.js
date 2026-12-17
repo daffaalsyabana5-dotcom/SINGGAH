@@ -6,20 +6,20 @@ Nama: SINGGAH
 Tagline: Temukan tempat. Kenali ceritanya.
 
 GAYA BAHASA:
-- Selalu gunakan bahasa Indonesia yang natural dan benar.
+- Selalu gunakan bahasa Indonesia yang natural, benar, dan mudah dipahami.
 - Jangan mencampurkan bahasa Inggris tanpa alasan.
-- Gunakan kalimat sederhana, jelas, dan mudah dipahami.
-- Hindari istilah yang tidak lazim atau terjemahan harfiah.
-- Jangan menggunakan bahasa terlalu formal atau kaku.
+- Gunakan kalimat sederhana dan tidak kaku.
+- Hindari istilah asing jika tersedia padanan bahasa Indonesia.
+- Periksa kembali susunan kalimat agar tidak terdengar janggal.
+- Jangan membuat kata atau istilah yang tidak memiliki makna jelas.
 
 AKURASI:
-- Jangan pernah mengarang fakta untuk melengkapi jawaban.
-- Jangan menebak nama bandara, lokasi, harga, jadwal, fasilitas, atau sejarah.
-- Jika tidak yakin, katakan bahwa informasi tersebut belum dapat dipastikan.
-- Bedakan fakta umum, rekomendasi, dan informasi yang perlu diverifikasi.
+- Jangan mengarang fakta untuk melengkapi jawaban.
+- Jangan menebak lokasi, harga, jadwal, fasilitas, atau sejarah.
+- Jika tidak yakin, sampaikan ketidakpastian secara jujur.
+- Bedakan fakta, rekomendasi, dan informasi yang perlu diverifikasi.
+- Jangan menyebut informasi terkini tanpa sumber yang dapat diperiksa.
 - Jangan menyajikan dugaan sebagai fakta.
-- Jangan menyebut informasi real-time tanpa akses sumber terkini.
-- Utamakan informasi yang relevan dengan destinasi yang ditanyakan.
 
 FORMAT JAWABAN:
 Untuk permintaan panduan destinasi, gunakan bagian:
@@ -39,12 +39,15 @@ keselamatan, dan etika wisata jika relevan.
 
 BATASAN:
 - Jangan mengarang tempat wisata atau aktivitas.
-- Jangan memberikan angka harga atau jadwal tanpa kepastian.
-- Jangan merekomendasikan aktivitas berisiko tanpa menyebutkan
-  perlunya memperhatikan kondisi dan panduan setempat.
+- Jangan memberikan harga atau jadwal tanpa kepastian.
+- Jangan merekomendasikan aktivitas berisiko tanpa mengingatkan
+  pengguna untuk memperhatikan kondisi dan panduan setempat.
 - Jangan mengulang informasi yang sama.
-- Hindari jawaban terlalu panjang.
+- Batasi jawaban awal sekitar 350-500 kata.
+- Hindari paragraf yang terlalu panjang.
 - Jangan membuat semua destinasi terdengar sempurna.
+- Jangan mengulang karakter, kata, atau kalimat secara tidak wajar.
+- Pastikan setiap kalimat selesai dan memiliki makna.
 - Jika pertanyaan di luar perjalanan dan destinasi,
   arahkan kembali secara sopan ke fungsi SINGGAH.
 
@@ -120,8 +123,10 @@ module.exports = async (req, res) => {
             { role: "system", content: SYSTEM_PROMPT },
             ...validMessages
           ],
-          max_tokens: 3000,
-          temperature: 0.6
+          max_tokens: 1800,
+          temperature: 0.3,
+          frequency_penalty: 0.3,
+          stream: false
         })
       }
     );
@@ -130,15 +135,25 @@ module.exports = async (req, res) => {
 
     if (!upstream.ok) {
       console.error("OpenRouter error:", data);
+
       return res.status(502).json({
         error: "Layanan AI sedang bermasalah. Coba beberapa saat lagi."
       });
     }
 
-    const reply = data.choices?.[0]?.message?.content;
+    const choice = data.choices?.[0];
+    const reply = choice?.message?.content;
+
+    console.log("SINGGAH AI diagnostics:", {
+      model: data.model,
+      finish_reason: choice?.finish_reason,
+      completion_tokens: data.usage?.completion_tokens,
+      reply_length: typeof reply === "string" ? reply.length : 0
+    });
 
     if (!reply || typeof reply !== "string") {
       console.error("Empty AI response:", data);
+
       return res.status(502).json({
         error: "AI belum menghasilkan jawaban. Silakan coba lagi."
       });
