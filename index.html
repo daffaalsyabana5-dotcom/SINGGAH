@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#f4f0e8">
+  <title>SINGGAH — Temukan tempat, kenali ceritanya.</title>
+  <meta name="description" content="Kenali destinasi, temukan cerita, dan siapkan perjalananmu bersama SINGGAH.">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --paper: #f4f0e8;
+      --white: #fffefa;
+      --green: #344c3d;
+      --green-dark: #26392e;
+      --muted: #77796f;
+      --line: #e5e0d5;
+      --terra: #c58b59;
+      --shadow: 0 18px 50px rgba(43, 55, 44, .08);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--green-dark);
+      font-family: "DM Sans", sans-serif;
+      min-height: 100vh;
+    }
+
+    button, input { font: inherit; }
+
+    .topbar {
+      width: min(1120px, calc(100% - 48px));
+      margin: auto;
+      height: 82px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .brand {
+      font-family: "Playfair Display", serif;
+      font-size: 29px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      color: var(--green);
+    }
+
+    .brand span { color: var(--terra); }
+
+    .top-note {
+      color: var(--muted);
+      font-size: 12px;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+    }
+
+    main {
+      width: min(850px, calc(100% - 40px));
+      margin: auto;
+      padding: 76px 0 80px;
+    }
+
+    .intro { text-align: center; }
+
+    .eyebrow {
+      color: #9b7654;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 2.5px;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 18px 0 14px;
+      font-family: "Playfair Display", serif;
+      font-size: clamp(42px, 7vw, 66px);
+      line-height: 1.1;
+      font-weight: 600;
+      letter-spacing: -1.8px;
+    }
+
+    h1 em {
+      color: #82917c;
+      font-weight: 500;
+    }
+
+    .subtitle {
+      max-width: 490px;
+      margin: 0 auto;
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.8;
+    }
+
+    .search-card {
+      margin: 38px auto 0;
+      padding: 9px;
+      display: flex;
+      gap: 8px;
+      max-width: 650px;
+      background: var(--white);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .search-card input {
+      flex: 1;
+      min-width: 0;
+      padding: 15px 17px;
+      border: 0;
+      outline: none;
+      background: transparent;
+      color: var(--green-dark);
+      font-size: 14px;
+    }
+
+    .search-card input::placeholder { color: #aaa99f; }
+
+    .search-card button, .send-button {
+      border: 0;
+      border-radius: 11px;
+      padding: 0 23px;
+      background: var(--green);
+      color: white;
+      font-weight: 600;
+      cursor: pointer;
+      transition: .2s ease;
+    }
+
+    .search-card button:hover, .send-button:hover {
+      background: var(--green-dark);
+      transform: translateY(-1px);
+    }
+
+    button:disabled {
+      opacity: .55;
+      cursor: not-allowed;
+      transform: none !important;
+    }
+
+    .suggestions {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 9px;
+      margin-top: 18px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .suggestion {
+      padding: 7px 12px;
+      border: 1px solid #ded9ce;
+      border-radius: 30px;
+      background: transparent;
+      color: #626b5f;
+      cursor: pointer;
+      transition: .2s;
+    }
+
+    .suggestion:hover {
+      background: #e9e5da;
+      border-color: #c9c2b4;
+    }
+
+    .result-section {
+      display: none;
+      margin-top: 55px;
+      animation: appear .5s ease both;
+    }
+
+    .result-section.visible { display: block; }
+
+    @keyframes appear {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .result-heading {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 15px;
+      margin-bottom: 16px;
+    }
+
+    .result-heading small {
+      color: var(--muted);
+      font-size: 11px;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+    }
+
+    .place-name {
+      margin: 5px 0 0;
+      font-family: "Playfair Display", serif;
+      font-size: 30px;
+      font-weight: 600;
+    }
+
+    .reset-button {
+      border: 1px solid var(--line);
+      background: transparent;
+      color: var(--muted);
+      border-radius: 30px;
+      padding: 9px 14px;
+      cursor: pointer;
+      font-size: 12px;
+    }
+
+    .answer-card {
+      padding: clamp(20px, 4vw, 34px);
+      background: var(--white);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .answer-content {
+      color: #555d52;
+      font-size: 14px;
+      line-height: 1.9;
+      overflow-wrap: anywhere;
+    }
+
+    .answer-content h2 {
+      margin: 25px 0 8px;
+      color: var(--green);
+      font-family: "Playfair Display", serif;
+      font-size: 21px;
+    }
+
+    .answer-content h2:first-child { margin-top: 0; }
+    .answer-content p { margin: 8px 0 15px; }
+    .answer-content ul { padding-left: 21px; }
+    .answer-content li { margin: 5px 0; }
+
+    .chat-area {
+      margin-top: 24px;
+      padding: 22px;
+      background: #ebe8de;
+      border-radius: 16px;
+    }
+
+    .chat-title {
+      margin: 0 0 14px;
+      font-family: "Playfair Display", serif;
+      font-size: 19px;
+    }
+
+    .chat-messages {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-height: 360px;
+      overflow-y: auto;
+      margin-bottom: 16px;
+    }
+
+    .message {
+      max-width: 88%;
+      padding: 12px 15px;
+      border-radius: 13px;
+      font-size: 13px;
+      line-height: 1.75;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .message.user {
+      align-self: flex-end;
+      background: var(--green);
+      color: white;
+      border-bottom-right-radius: 4px;
+    }
+
+    .message.assistant {
+      align-self: flex-start;
+      background: var(--white);
+      color: #555d52;
+      border-bottom-left-radius: 4px;
+    }
+
+    .chat-form {
+      display: flex;
+      gap: 8px;
+      padding: 6px;
+      background: var(--white);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+    }
+
+    .chat-form input {
+      flex: 1;
+      min-width: 0;
+      padding: 10px;
+      border: 0;
+      outline: none;
+      background: transparent;
+      font-size: 13px;
+    }
+
+    .send-button {
+      width: 42px;
+      height: 42px;
+      padding: 0;
+      font-size: 18px;
+    }
+
+    .status {
+      min-height: 22px;
+      margin-top: 13px;
+      color: var(--muted);
+      text-align: center;
+      font-size: 12px;
+    }
+
+    .loading {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dot {
+      width: 6px;
+      height: 6px;
+      background: var(--terra);
+      border-radius: 50%;
+      animation: pulse 1s infinite alternate;
+    }
+
+    @keyframes pulse {
+      to { opacity: .25; transform: scale(.7); }
+    }
+
+    footer {
+      padding: 25px 20px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      text-align: center;
+      font-size: 11px;
+      letter-spacing: .5px;
+    }
+
+    footer strong {
+      color: var(--green);
+      letter-spacing: 1px;
+    }
+
+    @media (max-width: 600px) {
+      .topbar { height: 70px; }
+      .top-note { font-size: 9px; letter-spacing: 1px; }
+      main { padding-top: 58px; }
+      .search-card { flex-direction: column; padding: 8px; }
+      .search-card input { padding: 14px 12px; }
+      .search-card button { min-height: 48px; }
+      .result-heading { align-items: flex-start; }
+      .place-name { font-size: 25px; }
+      .chat-area { padding: 15px; }
+      .message { max-width: 95%; }
+    }
+  </style>
+</head>
+
+<body>
+  <header class="topbar">
+    <div class="brand">SINGGAH<span>.</span></div>
+    <div class="top-note">A little guide to everywhere</div>
+  </header>
+
+  <main>
+    <section class="intro">
+      <div class="eyebrow">Your next destination starts here</div>
+      <h1>Ke mana kita<br><em>singgah?</em></h1>
+      <p class="subtitle">
+        Ada tempat yang ingin kamu kunjungi? Kenali cerita,
+        keindahan, dan hal-hal menariknya sebelum kamu berangkat.
+      </p>
+
+      <form class="search-card" id="searchForm">
+        <input
+          type="text"
+          id="destinationInput"
+          placeholder="Contoh: Banda Neira, Labuan Bajo..."
+          autocomplete="off"
+          required
+        >
+        <button type="submit" id="searchButton">Jelajahi →</button>
+      </form>
+
+      <div class="suggestions">
+        <span>Coba jelajahi:</span>
+        <button class="suggestion" data-place="Banda Neira">Banda Neira</button>
+        <button class="suggestion" data-place="Raja Ampat">Raja Ampat</button>
+        <button class="suggestion" data-place="Bromo">Bromo</button>
+        <button class="suggestion" data-place="Yogyakarta">Yogyakarta</button>
+      </div>
+
+      <div class="status" id="status"></div>
+    </section>
+
+    <section class="result-section" id="resultSection">
+      <div class="result-heading">
+        <div>
+          <small>Your destination guide</small>
+          <h2 class="place-name" id="placeName">Destinasi</h2>
+        </div>
+        <button class="reset-button" id="resetButton">Cari tempat lain ↗</button>
+      </div>
+
+      <div class="answer-card">
+        <div class="answer-content" id="answerContent"></div>
+      </div>
+
+      <div class="chat-area">
+        <h3 class="chat-title">Ingin tahu lebih banyak?</h3>
+        <div class="chat-messages" id="chatMessages"></div>
+
+        <form class="chat-form" id="chatForm">
+          <input
+            id="chatInput"
+            type="text"
+            placeholder="Tanyakan sesuatu tentang tempat ini..."
+            autocomplete="off"
+            required
+          >
+          <button class="send-button" id="sendButton" type="submit" aria-label="Kirim">↑</button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <strong>SINGGAH</strong> — Temukan tempat. Kenali ceritanya.
+  </footer>
+
+  <script>
+    const searchForm = document.getElementById("searchForm");
+    const destinationInput = document.getElementById("destinationInput");
+    const searchButton = document.getElementById("searchButton");
+    const statusBox = document.getElementById("status");
+    const resultSection = document.getElementById("resultSection");
+    const placeName = document.getElementById("placeName");
+    const answerContent = document.getElementById("answerContent");
+    const chatForm = document.getElementById("chatForm");
+    const chatInput = document.getElementById("chatInput");
+    const chatMessages = document.getElementById("chatMessages");
+    const sendButton = document.getElementById("sendButton");
+    const resetButton = document.getElementById("resetButton");
+
+    let currentPlace = "";
+    let conversation = [];
+    let busy = false;
+
+    function setStatus(message, loading = false) {
+      statusBox.innerHTML = "";
+
+      if (loading) {
+        const wrapper = document.createElement("span");
+        wrapper.className = "loading";
+        wrapper.textContent = message + " ";
+        const dot = document.createElement("span");
+        dot.className = "dot";
+        wrapper.appendChild(dot);
+        statusBox.appendChild(wrapper);
+      } else {
+        statusBox.textContent = message;
+      }
+    }
+
+    function renderMarkdown(text) {
+      // Escape HTML first to prevent user/model HTML injection.
+      let safe = text.replace(/[&<>"']/g, char => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;",
+        '"': "&quot;", "'": "&#39;"
+      })[char]);
+
+      safe = safe.replace(/^### (.+)$/gm, "<h2>$1</h2>");
+      safe = safe.replace(/^## (.+)$/gm, "<h2>$1</h2>");
+      safe = safe.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+      safe = safe.replace(/\*(.+?)\*/g, "<em>$1</em>");
+      safe = safe.replace(/^- (.+)$/gm, "<li>$1</li>");
+      safe = safe.replace(/(<li>.*<\/li>\n?)+/g, match => "<ul>" + match + "</ul>");
+      safe = safe.split(/\n{2,}/).map(part => {
+        if (part.startsWith("<h2>") || part.startsWith("<ul>")) return part;
+        return "<p>" + part.replace(/\n/g, "<br>") + "</p>";
+      }).join("");
+
+      return safe;
+    }
+
+    function addMessage(role, text) {
+      const message = document.createElement("div");
+      message.className = "message " + role;
+      if (role === "assistant") {
+        message.innerHTML = renderMarkdown(text);
+      } else {
+        message.textContent = text;
+      }
+      chatMessages.appendChild(message);
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+
+    async function askAI(messages) {
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages })
+      });
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(data.error || "Terjadi kesalahan saat menghubungi AI.");
+      }
+
+      if (!data.reply) {
+        throw new Error("AI belum memberikan jawaban. Coba lagi ya.");
+      }
+
+      return data.reply;
+    }
+
+    async function explore(place) {
+      if (busy) return;
+
+      const destination = place.trim();
+      if (!destination) return;
+
+      busy = true;
+      currentPlace = destination;
+      conversation = [];
+      chatMessages.innerHTML = "";
+      resultSection.classList.remove("visible");
+      searchButton.disabled = true;
+      searchButton.textContent = "Sebentar...";
+      setStatus("Sedang mengenal tempat ini", true);
+
+      const prompt = `Jelaskan destinasi "${destination}" sebagai panduan perjalanan untuk pembaca Indonesia.
+
+Gunakan bahasa Indonesia yang natural, ramah, informatif, dan tidak berlebihan. Susun jawaban dengan bagian:
+## Mengenal tempat ini
+Jelaskan lokasi dan gambaran umum destinasi. Jika ada fakta sejarah atau budaya yang relevan, sertakan dengan hati-hati.
+## Apa yang menarik?
+Jelaskan daya tarik utama dan pengalaman yang bisa dinikmati.
+## Aktivitas yang bisa dilakukan
+Berikan beberapa ide kegiatan yang relevan.
+## Tips sebelum berkunjung
+Berikan saran praktis seperti waktu kunjungan, persiapan, etika lokal, atau keselamatan bila relevan.
+
+Jangan mengarang fakta, harga tiket, jam operasional, atau kondisi terkini. Jika tidak yakin, katakan bahwa informasi perlu dicek kembali melalui sumber resmi. Jika nama tempat ambigu, jelaskan kemungkinan lokasi yang dimaksud dan minta klarifikasi.`;
+
+      try {
+        const reply = await askAI([
+          { role: "user", content: prompt }
+        ]);
+
+        conversation = [
+          { role: "user", content: prompt },
+          { role: "assistant", content: reply }
+        ];
+
+        placeName.textContent = destination;
+        answerContent.innerHTML = renderMarkdown(reply);
+        resultSection.classList.add("visible");
+        setStatus("");
+        addMessage("assistant", "Hai! Mau tahu lebih banyak tentang " + destination + "? Tanya aja di sini.");
+        resultSection.scrollIntoView({ behavior: "smooth", block: "start" });
+      } catch (error) {
+        setStatus(error.message);
+      } finally {
+        busy = false;
+        searchButton.disabled = false;
+        searchButton.textContent = "Jelajahi →";
+      }
+    }
+
+    searchForm.addEventListener("submit", event => {
+      event.preventDefault();
+      explore(destinationInput.value);
+    });
+
+    document.querySelectorAll(".suggestion").forEach(button => {
+      button.addEventListener("click", () => {
+        const place = button.dataset.place;
+        destinationInput.value = place;
+        explore(place);
+      });
+    });
+
+    chatForm.addEventListener("submit", async event => {
+      event.preventDefault();
+
+      const question = chatInput.value.trim();
+      if (!question || busy || !currentPlace) return;
+
+      busy = true;
+      chatInput.value = "";
+      addMessage("user", question);
+      sendButton.disabled = true;
+
+      const messages = [
+        ...conversation,
+        {
+          role: "user",
+          content: `Konteks: kita sedang membahas destinasi ${currentPlace}. Pertanyaan pengguna: ${question}`
+        }
+      ];
+
+      const loadingMessage = document.createElement("div");
+      loadingMessage.className = "message assistant";
+      loadingMessage.textContent = "Sedang mencari jawaban...";
+      chatMessages.appendChild(loadingMessage);
+
+      try {
+        const reply = await askAI(messages);
+        loadingMessage.remove();
+
+        conversation.push(
+          { role: "user", content: question },
+          { role: "assistant", content: reply }
+        );
+
+        // Keep the conversation context compact.
+        if (conversation.length > 13) {
+          conversation = conversation.slice(-13);
+        }
+
+        addMessage("assistant", reply);
+      } catch (error) {
+        loadingMessage.textContent = error.message;
+      } finally {
+        busy = false;
+        sendButton.disabled = false;
+        chatInput.focus();
+      }
+    });
+
+    resetButton.addEventListener("click", () => {
+      currentPlace = "";
+      conversation = [];
+      chatMessages.innerHTML = "";
+      resultSection.classList.remove("visible");
+      destinationInput.value = "";
+      setStatus("");
+      destinationInput.focus();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  </script>
+</body>
+</html>
