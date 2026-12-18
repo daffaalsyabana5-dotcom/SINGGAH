@@ -104,6 +104,11 @@ perdagangan rempah-rempah.
   }
 };
 
+
+// ============================================
+// TEXT UTILITIES
+// ============================================
+
 function normalizeText(text) {
   return String(text || "")
     .toLowerCase()
@@ -113,6 +118,7 @@ function normalizeText(text) {
     .replace(/\s+/g, " ")
     .trim();
 }
+
 
 function findDestination(text) {
   const normalized = ` ${normalizeText(text)} `;
@@ -141,6 +147,23 @@ function findDestination(text) {
 
   return null;
 }
+
+
+function getLastUserMessage(messages) {
+  return [...messages]
+    .reverse()
+    .find(message => message.role === "user") || null;
+}
+
+
+function getPreviousUserMessages(messages) {
+  return messages.filter(message => message.role === "user");
+}
+
+
+// ============================================
+// DESTINATION CONTEXT
+// ============================================
 
 function buildDestinationContext(destination) {
   if (!destination) {
@@ -193,17 +216,10 @@ Jangan mengubah informasi menjadi fakta yang tidak didukung.
 `;
 }
 
-function getLastUserMessage(messages) {
-  return [...messages]
-    .reverse()
-    .find(message => message.role === "user") || null;
-}
 
-
-function getPreviousUserMessages(messages) {
-  return messages.filter(message => message.role === "user");
-}
-
+// ============================================
+// WEB SEARCH DETECTION
+// ============================================
 
 function hasTravelContext(messages) {
   const terms =
@@ -214,6 +230,7 @@ function hasTravelContext(messages) {
       terms.test(normalizeText(message.content))
     );
 }
+
 
 function shouldSearchWeb(messages) {
   const lastMessage = getLastUserMessage(messages);
@@ -241,6 +258,7 @@ function shouldSearchWeb(messages) {
     needsFollowUpSearch
   );
 }
+
 
 function buildSearchQuery(messages, destination) {
   const lastMessage = getLastUserMessage(messages);
@@ -274,11 +292,16 @@ function buildSearchQuery(messages, destination) {
     .slice(0, 500);
 }
 
+
+// ============================================
+// TAVILY SEARCH
+// ============================================
+
 async function searchWeb(query) {
   const tavilyKey = process.env.TAVILY_API_KEY;
 
   if (!tavilyKey || !query) {
-    console.log("[SINGGAH] Tavily skipped: API key/query unavailable.");
+    console.log("[SINGGAH] Tavily skipped.");
     return [];
   }
 
@@ -381,6 +404,11 @@ async function searchWeb(query) {
   }
 }
 
+
+// ============================================
+// WEB CONTEXT
+// ============================================
+
 function buildWebContext(results) {
   if (!results.length) {
     return `
@@ -428,6 +456,11 @@ ATURAN:
 `;
 }
 
+
+// ============================================
+// SOURCE COLLECTION
+// ============================================
+
 function getSources(destination, webResults) {
   const combined = [
     ...(destination?.sources || []),
@@ -451,6 +484,11 @@ function getSources(destination, webResults) {
     return true;
   });
 }
+
+
+// ============================================
+// SINGGAH SYSTEM PROMPT
+// ============================================
 
 function buildSystemPrompt(destination, webResults) {
   return `
@@ -528,6 +566,11 @@ Jangan memaksakan semua jawaban menjadi itinerary.
 `;
 }
 
+
+// ============================================
+// AI RESPONSE UTILITIES
+// ============================================
+
 function extractAssistantText(content) {
   if (typeof content === "string") {
     return content.trim();
@@ -552,6 +595,7 @@ function extractAssistantText(content) {
   return "";
 }
 
+
 function validateMessages(messages) {
   if (
     !Array.isArray(messages) ||
@@ -570,6 +614,125 @@ function validateMessages(messages) {
   ));
 }
 
+
+// ============================================
+// OPENROUTER MODEL REQUEST
+// ============================================
+
+async function requestOpenRouterModel({
+  apiKey,
+  model,
+  messages,
+  isFallback = false
+}) {
+  const controller = new AbortController();
+
+  const timeout = setTimeout(() => {
+    controller.abort();
+  }, 18000);
+
+  try {
+    console.log("[SINGGAH] Calling model:", {
+      model,
+      isFallback
+    });
+
+    const body = {
+      model,
+      messages,
+      max_tokens: 4000,
+      temperature: 0.35,
+      frequency_penalty: 0.25,
+      stream: false
+    };
+
+    // GLM: gunakan reasoning effort rendah agar
+    // lebih banyak ruang tersedia untuk jawaban.
+    if (model.startsWith("z-ai/")) {
+      body.reasoning = {
+        effort: "low"
+      };
+    }
+
+    const response = await fetch(
+      "https://openrouter.ai/api/v1/chat/completions",
+      {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+          "HTTP-Referer": "https://singgah-ashen.vercel.app",
+          "X-Title": "SINGGAH"
+        },
+        body: JSON.stringify(body),
+        signal: controller.signal
+      }
+    );
+
+    const rawResponse = await response.text();
+
+    let result = {};
+
+    try {
+      result = rawResponse ? JSON.parse(rawResponse) : {};
+    } catch {
+      throw new Error("Respons model bukan JSON yang valid.");
+    }
+
+    console.log("[SINGGAH] OpenRouter response:", {
+      status: response.status,
+      model: result?.model || model,
+      provider: result?.provider || null
+    });
+
+    if (!response.ok) {
+      throw new Error(
+        result?.error?.message ||
+        `OpenRouter HTTP ${response.status}`
+      );
+    }
+
+    const choice = result?.choices?.[0];
+    const message = choice?.message;
+    const reply = extractAssistantText(message?.content);
+    const finishReason = choice?.finish_reason || null;
+
+    console.log("[SINGGAH] Model diagnostic:", {
+      model,
+      provider: result?.provider || null,
+      finishReason,
+      replyLength: reply.length,
+      contentType: typeof message?.content,
+      contentIsArray: Array.isArray(message?.content)
+    });
+
+    // Output kosong tidak dapat digunakan.
+    if (!reply) {
+      throw new Error(
+        `Model menghasilkan jawaban kosong (${finishReason || "unknown"}).`
+      );
+    }
+
+    // Output yang terpotong tetapi masih memiliki teks
+    // tetap bisa digunakan dan ditandai incomplete.
+    return {
+      reply,
+      model,
+      provider: result?.provider || null,
+      finishReason,
+      incomplete: finishReason === "length"
+    };
+
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+
+// ============================================
+// MAIN API HANDLER
+// ============================================
+
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
 
@@ -584,9 +747,13 @@ export default async function handler(req, res) {
   const openRouterKey = process.env.OPENROUTER_API_KEY;
   const tavilyKey = process.env.TAVILY_API_KEY;
 
-  const model =
+  const primaryModel =
     process.env.OPENROUTER_MODEL ||
     "nvidia/nemotron-3.5-lightning:free";
+
+  const fallbackModel =
+    process.env.OPENROUTER_FALLBACK_MODEL ||
+    "z-ai/glm-5.3:free";
 
   if (!openRouterKey) {
     console.error("[SINGGAH] OPENROUTER_API_KEY is missing.");
@@ -604,6 +771,7 @@ export default async function handler(req, res) {
     });
   }
 
+  // Deteksi destinasi dari seluruh riwayat pesan.
   let destination = null;
 
   for (const message of messages) {
@@ -619,6 +787,7 @@ export default async function handler(req, res) {
   const recentMessages = messages.slice(-12);
   const lastUserMessage = getLastUserMessage(recentMessages);
 
+  // Tentukan apakah pertanyaan membutuhkan pencarian web.
   const needsSearch = Boolean(
     tavilyKey &&
     lastUserMessage &&
@@ -630,7 +799,8 @@ export default async function handler(req, res) {
     : null;
 
   console.log("[SINGGAH] Request started:", {
-    model,
+    primaryModel,
+    fallbackModel,
     messageCount: recentMessages.length,
     destination: destination?.name || null,
     needsSearch,
@@ -638,6 +808,7 @@ export default async function handler(req, res) {
   });
 
   try {
+    // 1. Ambil informasi dari Tavily.
     const webResults = searchQuery
       ? await searchWeb(searchQuery)
       : [];
@@ -647,118 +818,68 @@ export default async function handler(req, res) {
       resultCount: webResults.length
     });
 
+    // 2. Bangun konteks yang sama untuk kedua model.
     const systemPrompt = buildSystemPrompt(
       destination,
       webResults
     );
 
-    const response = await fetch(
-      "https://openrouter.ai/api/v1/chat/completions",
+    const modelMessages = [
       {
-        method: "POST",
+        role: "system",
+        content: systemPrompt
+      },
+      ...recentMessages
+    ];
 
-        headers: {
-          "Authorization": `Bearer ${openRouterKey}`,
-          "Content-Type": "application/json",
-          "HTTP-Referer": "https://singgah-ashen.vercel.app",
-          "X-Title": "SINGGAH"
-        },
+    let aiResult = null;
+    let usedFallback = false;
 
-        body: JSON.stringify({
-          model,
-
-          messages: [
-            {
-              role: "system",
-              content: systemPrompt
-            },
-            ...recentMessages
-          ],
-
-          max_tokens: 2400,
-          temperature: 0.35,
-          frequency_penalty: 0.25,
-          stream: false
-        })
-      }
-    );
-
-    const rawResponse = await response.text();
-
-    let result = {};
-
+    // 3. Coba model utama.
     try {
-      result = rawResponse
-        ? JSON.parse(rawResponse)
-        : {};
-    } catch {
-      console.error("[SINGGAH] OpenRouter returned invalid JSON:", {
-        status: response.status,
-        responsePreview: rawResponse.slice(0, 500)
+      aiResult = await requestOpenRouterModel({
+        apiKey: openRouterKey,
+        model: primaryModel,
+        messages: modelMessages
       });
 
-      return res.status(502).json({
-        error: "Respons layanan AI tidak dapat dibaca."
-      });
-    }
-
-    console.log("[SINGGAH] OpenRouter response:", {
-      status: response.status,
-      model: result?.model || model,
-      provider: result?.provider || null,
-      hasChoices: Array.isArray(result?.choices),
-      choicesCount: result?.choices?.length || 0
-    });
-
-    if (!response.ok) {
-      console.error("[SINGGAH] OpenRouter error:", {
-        status: response.status,
-        message: result?.error?.message || "Unknown error",
-        code: result?.error?.code || null
-      });
-
-      return res.status(502).json({
-        error: "Layanan AI sedang mengalami gangguan. Coba lagi nanti."
+    } catch (primaryError) {
+      console.error("[SINGGAH] Primary model failed:", {
+        model: primaryModel,
+        message: primaryError.message
       });
     }
 
-    const choice = result?.choices?.[0];
-    const message = choice?.message;
-    const rawContent = message?.content;
-    const reply = extractAssistantText(rawContent);
-    const finishReason = choice?.finish_reason || null;
+    // 4. Jika primary gagal, coba fallback.
+    if (!aiResult && fallbackModel !== primaryModel) {
+      console.log("[SINGGAH] Activating fallback model.");
 
-    console.log("[SINGGAH] AI diagnostic:", {
-      hasMessage: Boolean(message),
-      contentType: typeof rawContent,
-      contentIsArray: Array.isArray(rawContent),
-      contentLength: reply.length,
-      finishReason,
-      messageKeys: message ? Object.keys(message) : [],
-      hasRefusal: Boolean(message?.refusal)
-    });
+      try {
+        aiResult = await requestOpenRouterModel({
+          apiKey: openRouterKey,
+          model: fallbackModel,
+          messages: modelMessages,
+          isFallback: true
+        });
 
-    if (!reply) {
-      console.error("[SINGGAH] Invalid AI response:", {
-        finishReason,
-        choicesCount: result?.choices?.length || 0,
-        messageKeys: message ? Object.keys(message) : [],
-        refusal: message?.refusal || null,
-        provider: result?.provider || null
-      });
+        usedFallback = true;
 
+      } catch (fallbackError) {
+        console.error("[SINGGAH] Fallback model failed:", {
+          model: fallbackModel,
+          message: fallbackError.message
+        });
+      }
+    }
+
+    // 5. Jika keduanya gagal.
+    if (!aiResult) {
       return res.status(502).json({
-        error: "AI tidak memberikan jawaban yang valid.",
-        diagnostic: {
-          finishReason,
-          contentType: Array.isArray(rawContent)
-            ? "array"
-            : typeof rawContent,
-          choicesCount: result?.choices?.length || 0
-        }
+        error: "Semua layanan AI sedang mengalami gangguan. Coba lagi nanti."
       });
     }
 
+    // 6. Tentukan status data.
     const dataStatus =
       destination && webResults.length
         ? "curated+web_search"
@@ -768,14 +889,20 @@ export default async function handler(req, res) {
             ? "web_search"
             : "model_knowledge";
 
+    const sources = getSources(destination, webResults);
+
     console.log("[SINGGAH] Request completed:", {
+      model: aiResult.model,
+      provider: aiResult.provider,
+      usedFallback,
       dataStatus,
-      sourceCount: getSources(destination, webResults).length,
-      finishReason
+      sourceCount: sources.length,
+      incomplete: aiResult.incomplete
     });
 
+    // 7. Kirim hasil ke frontend.
     return res.status(200).json({
-      reply,
+      reply: aiResult.reply,
 
       destination: destination?.name || null,
 
@@ -787,18 +914,21 @@ export default async function handler(req, res) {
         ? searchQuery
         : null,
 
-      sources: getSources(destination, webResults),
+      sources,
 
-      finish_reason: finishReason,
+      finish_reason: aiResult.finishReason,
 
-      incomplete: finishReason === "length"
+      model_used: aiResult.model,
+
+      fallback_used: usedFallback,
+
+      incomplete: aiResult.incomplete
     });
 
   } catch (error) {
     console.error("[SINGGAH] Server error:", {
       name: error.name,
-      message: error.message,
-      stack: error.stack
+      message: error.message
     });
 
     return res.status(500).json({
